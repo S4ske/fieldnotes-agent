@@ -1,0 +1,18 @@
+[project]
+name = "fieldnotes-agent"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "click>=8.1,<9",
+    "langchain>=1.1,<2",
+    "langchain-google-genai>=4,<5",
+    "langchain-openai>=1,<2",
+    "langfuse>=4,<5",
+    "python-dotenv>=1,<2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

@@ -1,0 +1,8 @@
+.env
+.venv/
+.fieldnotes/
+runs/
+__pycache__/
+.pytest_cache/
+.DS_Store
+/docs/MIDTERM_DEMO.md
