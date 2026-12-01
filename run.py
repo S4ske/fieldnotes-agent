@@ -17,7 +17,7 @@ from langfuse import get_client
 from langfuse.langchain import CallbackHandler
 
 from agent import run_agent
-from eval_tasks import ShopState, read_shop_state
+from eval_tasks import TASKS, ShopState, read_shop_state
 from memory import Memory
 from shop_seed import seed
 from shop_tools import ShopTools
@@ -115,30 +115,39 @@ def terminal_confirm(args: tuple[str, ...]) -> bool:
 @click.command()
 @click.argument("prompt", required=False)
 @click.option("--demo", is_flag=True, help="Run three tasks on fresh shop databases.")
+@click.option("--demo-stock", is_flag=True, help="Run and verify the single stock-one task.")
 @click.option("--mode", type=click.Choice(MODES), default="dc-cu", show_default=True)
 @click.option("--memory-dir", type=click.Path(path_type=Path), default=Path(".fieldnotes/memory"), show_default=True)
 @click.option("--output-dir", type=click.Path(path_type=Path), default=Path("runs"), show_default=True)
-def main(prompt, demo, mode, memory_dir, output_dir):
+def main(prompt, demo, demo_stock, mode, memory_dir, output_dir):
     """Run Fieldnotes on a synthetic shop task."""
-    if bool(prompt) == demo:
-        raise click.UsageError("Pass one PROMPT or --demo.")
+    if sum((bool(prompt), demo, demo_stock)) != 1:
+        raise click.UsageError("Pass one PROMPT, --demo, or --demo-stock.")
+    stock_task = next(task for task in TASKS if task.name == "stock-one") if demo_stock else None
+    prompts = DEMO if demo else (stock_task.prompt if stock_task else prompt,)
     model = configure_model()
     langfuse = configured_langfuse()
     directory = output_dir / uuid4().hex[:12]
-    memory = Memory(directory / "memory" if demo else memory_dir) if mode == "dc-cu" else None
+    memory = Memory(directory / "memory" if demo or demo_stock else memory_dir) if mode == "dc-cu" else None
     try:
-        for index, task in enumerate(DEMO if demo else (prompt,), 1):
+        for index, task in enumerate(prompts, 1):
             artifacts = directory / f"task-{index:02}"
             summary = execute(model, task, memory=memory, artifacts=artifacts,
-                              confirm=terminal_confirm, langfuse=langfuse)
+                              confirm=terminal_confirm, check=stock_task.check if stock_task else None, langfuse=langfuse)
             click.echo(summary["answer"])
             click.echo(f"CLI: {summary['cli_calls']} · Артефакты: {artifacts}")
+            if trace_id := summary.get("langfuse_trace_id"):
+                click.echo(f"Langfuse trace ID: {trace_id}")
+            if stock_task:
+                click.echo(f"Проверка SQLite: {'PASS' if summary['success'] else 'FAIL'}")
             if summary["curator_error"]:
                 click.echo(f"Шпаргалка не обновлена: {summary['curator_error']}", err=True)
             if memory is not None:
                 diff = (artifacts / "memory.diff").read_text(encoding="utf-8")
                 if diff:
                     click.echo(diff, nl=False)
+            if stock_task and not summary["success"]:
+                raise click.exceptions.Exit(1)
     finally:
         if langfuse is not None:
             langfuse.flush()

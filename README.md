@@ -38,6 +38,7 @@ uv run python -m pytest tests/test_fieldnotes.py
 ## Промежуточная защита
 
 - [Документ метрик для взаимопроверки](docs/METRICS.md)
+- `uv run --locked python run.py --demo-stock` запускает одну задачу с пустой шпаргалкой и выводит результат проверки SQLite, путь к артефактам и ID трейса при настроенном Langfuse.
 
 `agent.py` не зависит от `shopctl`: ему передаются модель и инструменты.
 `shop_tools.py` адаптирует стенд; `memory.py` хранит полные версии шпаргалки,
